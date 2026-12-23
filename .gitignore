@@ -1,0 +1,20 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Node / Extension build
+extension/node_modules/
+extension/dist/
+node_modules/
+
+# Local runtime data & secrets
+.env
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# OS / IDE
+.DS_Store
