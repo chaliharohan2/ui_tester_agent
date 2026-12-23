@@ -109,6 +109,30 @@ export function SettingsDrawer({
           />
         </label>
 
+        <label className="field">
+          <span>Before delete, pay, send or submit actions</span>
+          <select
+            className="text-input"
+            value={settings.safetyMode}
+            onChange={(e) => onChange({ safetyMode: e.target.value as AgentSettings['safetyMode'] })}
+          >
+            <option value="ask">Ask me first (recommended)</option>
+            <option value="readonly">Never allow them (read-only testing)</option>
+            <option value="allow">Allow without asking (disposable test data only)</option>
+          </select>
+        </label>
+
+        <label className="field">
+          <span>Allowed sites (besides the one a run starts on)</span>
+          <input
+            type="text"
+            className="text-input"
+            value={settings.allowedSites}
+            onChange={(e) => onChange({ allowedSites: e.target.value })}
+            placeholder="login.example.com, 10.0.0.5:5500"
+          />
+        </label>
+
         <div className="field-grid">
           <label className="field">
             <span>Temperature</span>

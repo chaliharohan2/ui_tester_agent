@@ -46,6 +46,13 @@ CREATE TABLE IF NOT EXISTS findings (
     created_at REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS findings_chat ON findings(chat_id, created_at);
+CREATE TABLE IF NOT EXISTS documents (
+    chat_id TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+    seq INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    content TEXT NOT NULL,
+    PRIMARY KEY (chat_id, seq)
+);
 """
 
 
@@ -135,6 +142,21 @@ class Database:
             cur = self._conn.execute("DELETE FROM chats WHERE id = ?", (chat_id,))
             self._conn.commit()
             return cur.rowcount > 0
+
+    # ------------------------------------------------------------------ documents
+
+    def set_documents(self, chat_id: str, documents: list[dict[str, str]]) -> None:
+        with self._lock:
+            self._conn.execute("DELETE FROM documents WHERE chat_id = ?", (chat_id,))
+            self._conn.executemany(
+                "INSERT INTO documents (chat_id, seq, name, content) VALUES (?, ?, ?, ?)",
+                [(chat_id, i, d["name"], d["content"]) for i, d in enumerate(documents)],
+            )
+            self._conn.commit()
+
+    def documents(self, chat_id: str) -> list[dict[str, str]]:
+        rows = self._run("SELECT name, content FROM documents WHERE chat_id = ? ORDER BY seq ASC", (chat_id,))
+        return [dict(row) for row in rows]
 
     # ------------------------------------------------------------------ messages
 

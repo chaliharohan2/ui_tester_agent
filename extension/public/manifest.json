@@ -1,14 +1,16 @@
 {
   "manifest_version": 3,
   "name": "Local AI UI Test Agent",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "AI-powered UI testing agent side panel backed by your local vLLM model.",
   "permissions": [
     "sidePanel",
     "activeTab",
     "tabs",
     "scripting",
-    "storage"
+    "storage",
+    "debugger",
+    "webNavigation"
   ],
   "host_permissions": [
     "<all_urls>",
@@ -37,15 +39,31 @@
   },
   "content_scripts": [
     {
-      "matches": ["http://*/*", "https://*/*"],
-      "js": ["page_monitor.js"],
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "page_monitor.js"
+      ],
       "world": "MAIN",
-      "run_at": "document_start"
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_about_blank": true,
+      "match_origin_as_fallback": true
     },
     {
-      "matches": ["http://*/*", "https://*/*"],
-      "js": ["content.js"],
-      "run_at": "document_idle"
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true,
+      "match_about_blank": true,
+      "match_origin_as_fallback": true
     }
   ]
 }

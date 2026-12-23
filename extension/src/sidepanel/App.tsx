@@ -12,10 +12,13 @@ import {
   streamAgentTurn,
 } from '../api/backend'
 import {
+  connectPanel,
+  endBrowserRun,
   executeBrowserAction,
   getActiveTabInfo,
   subscribeTabChanges,
 } from '../lib/chromeBridge'
+import { mergeDocuments, readDocument } from '../lib/documents'
 import { applyEvent, settleParts } from '../lib/parts'
 import type {
   ActiveTabInfo,
@@ -24,8 +27,10 @@ import type {
   ChatSummary,
   FindingRecord,
   MessagePart,
+  ReferenceDocument,
   VllmServer,
 } from '../types'
+import { DocumentBar } from './components/DocumentBar'
 import { FindingCard } from './components/FindingCard'
 import { FindingsDrawer } from './components/FindingsDrawer'
 import { HistoryDrawer } from './components/HistoryDrawer'
@@ -46,6 +51,8 @@ const DEFAULT_SETTINGS: AgentSettings = {
   maxTokens: 4096,
   enableThinking: false,
   maxSteps: 35,
+  safetyMode: 'ask',
+  allowedSites: '',
 }
 
 const QUICK_PROMPTS = [
@@ -125,6 +132,7 @@ export function App() {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [findings, setFindings] = useState<FindingRecord[]>([])
   const [draft, setDraft] = useState('')
+  const [documents, setDocuments] = useState<ReferenceDocument[]>([])
   const [isRunning, setIsRunning] = useState(false)
 
   const [drawer, setDrawer] = useState<'none' | 'findings' | 'settings' | 'history'>('none')
@@ -151,6 +159,8 @@ export function App() {
     const tab = await getActiveTabInfo()
     setActiveTab(tab)
   }, [])
+
+  useEffect(connectPanel, [])
 
   useEffect(() => {
     void refreshActiveTab()
@@ -217,6 +227,7 @@ export function App() {
     setChatId(null)
     setMessages([])
     setFindings([])
+    setDocuments([])
     setBannerError('')
     setDrawer('none')
   }
@@ -228,6 +239,7 @@ export function App() {
       setChatId(data.chat.id)
       setMessages(data.messages)
       setFindings(data.findings)
+      setDocuments(data.documents ?? [])
       setDrawer('none')
     } catch (err) {
       setBannerError(err instanceof Error ? err.message : 'Could not load session.')
@@ -242,6 +254,7 @@ export function App() {
         setChatId(null)
         setMessages([])
         setFindings([])
+        setDocuments([])
       }
     } catch (err) {
       setBannerError(err instanceof Error ? err.message : 'Could not delete session.')
@@ -254,6 +267,15 @@ export function App() {
     },
     [settings.backendUrl],
   )
+
+  const addDocuments = async (files: File[]) => {
+    try {
+      setDocuments(mergeDocuments(documents, await Promise.all(files.map(readDocument))))
+      setBannerError('')
+    } catch (err) {
+      setBannerError(err instanceof Error ? err.message : 'Could not read the document.')
+    }
+  }
 
   const handleStop = async () => {
     if (activeChatIdRef.current) {
@@ -308,6 +330,7 @@ export function App() {
         {
           chatId,
           content,
+          documents,
           settings,
           page: tab,
           signal: controller.signal,
@@ -388,6 +411,7 @@ export function App() {
         ),
       )
     } finally {
+      void endBrowserRun(targetTabId)
       abortRef.current = null
       setIsRunning(false)
     }
@@ -582,6 +606,12 @@ export function App() {
               void sendMessage()
             }}
           >
+            <DocumentBar
+              documents={documents}
+              disabled={isRunning}
+              onAdd={(files) => void addDocuments(files)}
+              onRemove={(name) => setDocuments((prev) => prev.filter((d) => d.name !== name))}
+            />
             <textarea
               className="composer-input"
               rows={2}

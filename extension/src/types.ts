@@ -13,6 +13,16 @@ export interface AgentSettings {
   maxTokens: number
   enableThinking: boolean
   maxSteps: number
+  /** What happens before a delete / pay / send / submit action. */
+  safetyMode: 'ask' | 'readonly' | 'allow'
+  /** Comma-separated hosts the agent may act on besides the site the run starts on. */
+  allowedSites: string
+}
+
+/** A text file the user attached to explain the system under test. */
+export interface ReferenceDocument {
+  name: string
+  content: string
 }
 
 export interface ActiveTabInfo {
@@ -104,6 +114,7 @@ export type StreamEvent =
   | { type: 'text'; text: string }
   | { type: 'reasoning'; text: string }
   | { type: 'tool_start'; id: string; name: string; args?: Record<string, unknown> }
+  | { type: 'tool_args'; id: string; args: Record<string, unknown> }
   | { type: 'tool_progress'; id: string; message: string }
   | {
       type: 'tool_end'

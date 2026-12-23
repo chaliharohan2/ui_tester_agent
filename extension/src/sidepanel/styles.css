@@ -662,6 +662,38 @@ button {
   outline: none;
   border-color: var(--accent);
 }
+.document-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.document-bar .link-btn:disabled {
+  opacity: 0.5;
+}
+.document-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 2px 4px 2px 8px;
+  font-size: 11.5px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+.document-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.document-chip button {
+  background: none;
+  border: none;
+  padding: 0 4px;
+  font-size: 10px;
+  color: var(--text-muted);
+}
 .composer-footer {
   display: flex;
   align-items: center;

@@ -24,7 +24,7 @@ export async function executeBrowserAction(
   tabId: number | undefined,
   action: string,
   params: Record<string, unknown>,
-): Promise<{ ok: boolean; data?: unknown; error?: string }> {
+): Promise<{ ok: boolean; data?: unknown; error?: string; fatal?: boolean }> {
   if (!hasChromeRuntime()) {
     return {
       ok: false,
@@ -45,6 +45,17 @@ export async function executeBrowserAction(
       error: err instanceof Error ? err.message : String(err),
     }
   }
+}
+
+/** Give the tab back to the user: detaches the debugger, which also removes Chrome's debugging bar. */
+export async function endBrowserRun(tabId: number | undefined): Promise<void> {
+  if (!hasChromeRuntime() || tabId === undefined) return
+  await chrome.runtime.sendMessage({ type: 'END_BROWSER_RUN', tabId }).catch(() => {})
+}
+
+/** Lets the background worker notice that the panel was closed mid-run. */
+export function connectPanel(): void {
+  if (typeof chrome !== 'undefined' && chrome.runtime?.connect) chrome.runtime.connect({ name: 'ui-test-agent-panel' })
 }
 
 export function subscribeTabChanges(onChange: () => void): () => void {

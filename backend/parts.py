@@ -40,6 +40,10 @@ def apply_event(parts: list[dict[str, Any]], event: dict[str, Any]) -> None:
             "progress": [],
             "screenshot": None,
         })
+    elif kind == "tool_args":
+        part = _find_tool(parts, event.get("id") or "")
+        if part is not None:
+            part["args"] = event.get("args") or {}
     elif kind == "tool_progress":
         part = _find_tool(parts, event.get("id") or "")
         if part is not None:
