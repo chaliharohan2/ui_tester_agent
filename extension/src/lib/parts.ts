@@ -38,6 +38,12 @@ export function applyEvent(parts: MessagePart[], event: StreamEvent): MessagePar
     return next
   }
 
+  if (event.type === 'tool_args') {
+    const idx = findToolIndex(next, event.id)
+    if (idx >= 0) next[idx] = { ...(next[idx] as ToolPart), args: event.args }
+    return next
+  }
+
   if (event.type === 'tool_progress') {
     const idx = findToolIndex(next, event.id)
     if (idx >= 0) {

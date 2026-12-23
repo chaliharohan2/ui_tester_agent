@@ -33,12 +33,15 @@ from backend.agent import RunEnv, run_turn  # noqa: E402
 from backend.bridge import BrowserBridge, QuestionBroker  # noqa: E402
 from backend.db import Database  # noqa: E402
 from backend.llm import LLMConfig, vllm_server, vllm_servers  # noqa: E402
+from backend.safety import RunState, SafetyPolicy  # noqa: E402
 from backend.tools import TOOLS  # noqa: E402
 
 HOST = os.environ.get("BACKEND_HOST", "127.0.0.1")
 PORT = int(os.environ.get("BACKEND_PORT", "8788"))
 DB_PATH = Path(os.environ.get("BACKEND_DB_PATH", REPO_ROOT / "data" / "ui_tests.db"))
 TITLE_MAX = 64
+# About 25k tokens of English. Keep in step with extension/src/lib/documents.ts.
+MAX_DOCUMENT_CHARS = 100_000
 
 log = logging.getLogger("ui_test_agent")
 
@@ -78,6 +81,21 @@ def llm_config(settings: dict[str, Any]) -> LLMConfig:
         enable_thinking=bool(settings.get("enableThinking")),
         params=params,
     )
+
+
+def parse_documents(raw: Any) -> list[dict[str, str]]:
+    """Reference documents sent by the panel. Raises ValueError with a message for the user."""
+    if not isinstance(raw, list) or not all(isinstance(d, dict) for d in raw):
+        raise ValueError("Documents must be a list of {name, content}.")
+    documents = [
+        {"name": " ".join(str(d.get("name") or "document").split())[:200], "content": str(d.get("content") or "").strip()}
+        for d in raw
+    ]
+    documents = [d for d in documents if d["content"]]
+    total = sum(len(d["content"]) for d in documents)
+    if total > MAX_DOCUMENT_CHARS:
+        raise ValueError(f"The documents are too long together: {total:,} characters, the limit is {MAX_DOCUMENT_CHARS:,}.")
+    return documents
 
 
 def history_messages(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -185,6 +203,7 @@ async def handle_get_chat(request: web.Request) -> web.Response:
         "chat": chat,
         "messages": [public_message(m) for m in db.messages(chat["id"])],
         "findings": db.findings(chat["id"]),
+        "documents": db.documents(chat["id"]),
         "running": chat["id"] in request.app[RUNS],
     })
 
@@ -255,14 +274,22 @@ async def handle_chat(request: web.Request) -> web.StreamResponse:
         return web.json_response({"error": "Choose a model first."}, status=400)
 
     try:
+        # Without the key (an older panel), the documents already saved with the chat stay in use.
+        documents = parse_documents(body["documents"]) if "documents" in body else None
+    except ValueError as exc:
+        return web.json_response({"error": str(exc)}, status=400)
+
+    try:
         max_steps = max(1, min(int(settings.get("maxSteps") or 35), 100))
     except (TypeError, ValueError):
         max_steps = 35
 
+    policy = SafetyPolicy.from_settings(settings, page_url)
     chat_settings = {
         "server": str(settings.get("server") or "") or None,
         "model": llm.model,
         "maxSteps": max_steps,
+        "safetyMode": policy.mode,
     }
     chat_id = body.get("chatId")
     chat = db.get_chat(chat_id) if chat_id else None
@@ -275,6 +302,8 @@ async def handle_chat(request: web.Request) -> web.StreamResponse:
     else:
         db.update_chat(chat["id"], settings=chat_settings, page_url=page_url or None, page_title=page_title or None)
     chat_id = chat["id"]
+    if documents is not None:
+        db.set_documents(chat_id, documents)
 
     history = history_messages(db.messages(chat_id))
     db.add_message(chat_id, "user", content=content)
@@ -318,6 +347,8 @@ async def handle_chat(request: web.Request) -> web.StreamResponse:
         page_url=page_url,
         page_title=page_title,
         max_steps=max_steps,
+        documents=db.documents(chat_id),
+        state=RunState(policy=policy),
     )
     try:
         await response.prepare(request)

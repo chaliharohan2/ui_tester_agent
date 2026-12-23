@@ -4,6 +4,7 @@ import type {
   ChatMessage,
   ChatSummary,
   FindingRecord,
+  ReferenceDocument,
   StreamEvent,
   VllmServer,
 } from '../types'
@@ -58,13 +59,20 @@ export async function fetchChats(backendUrl: string): Promise<ChatSummary[]> {
 export async function fetchChat(
   backendUrl: string,
   chatId: string,
-): Promise<{ chat: ChatSummary; messages: ChatMessage[]; findings: FindingRecord[]; running: boolean }> {
+): Promise<{
+  chat: ChatSummary
+  messages: ChatMessage[]
+  findings: FindingRecord[]
+  documents?: ReferenceDocument[]
+  running: boolean
+}> {
   const res = await fetch(`${base(backendUrl)}/api/chats/${encodeURIComponent(chatId)}`)
   if (!res.ok) throw new Error(await readError(res))
   return (await res.json()) as {
     chat: ChatSummary
     messages: ChatMessage[]
     findings: FindingRecord[]
+    documents?: ReferenceDocument[]
     running: boolean
   }
 }
@@ -85,7 +93,7 @@ export async function stopChat(backendUrl: string, chatId: string): Promise<void
 export async function postBrowserResult(
   backendUrl: string,
   requestId: string,
-  result: { ok: boolean; data?: unknown; error?: string },
+  result: { ok: boolean; data?: unknown; error?: string; fatal?: boolean },
 ): Promise<void> {
   await fetch(`${base(backendUrl)}/api/browser-result/${encodeURIComponent(requestId)}`, {
     method: 'POST',
@@ -112,6 +120,7 @@ export async function streamAgentTurn(
   options: {
     chatId: string | null
     content: string
+    documents: ReferenceDocument[]
     settings: AgentSettings
     page: ActiveTabInfo | null
     signal?: AbortSignal
@@ -125,6 +134,7 @@ export async function streamAgentTurn(
     body: JSON.stringify({
       chatId: options.chatId,
       message: { content: options.content },
+      documents: options.documents,
       page: options.page ? { url: options.page.url, title: options.page.title } : {},
       settings: {
         server: options.settings.server,
@@ -135,6 +145,8 @@ export async function streamAgentTurn(
         maxTokens: options.settings.maxTokens,
         enableThinking: options.settings.enableThinking,
         maxSteps: options.settings.maxSteps,
+        safetyMode: options.settings.safetyMode,
+        allowedSites: options.settings.allowedSites,
       },
     }),
   })

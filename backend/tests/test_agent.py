@@ -67,6 +67,7 @@ async def test_agent_executes_browser_tool_and_logs_finding(db):
             ],
         ),
         LLMResponse(text="All checks completed cleanly."),
+        LLMResponse(text="DONE"),  # answer to the automatic report check
     ]
 
     async def fake_stream_chat(_cfg, _msgs, _tools, on_text, _on_reasoning, _stop, _known):
@@ -97,6 +98,9 @@ async def test_agent_executes_browser_tool_and_logs_finding(db):
     assert findings[0]["title"] == "Login form renders"
     assert findings[0]["status"] == "pass"
     assert any(ev["type"] == "user_question_resolved" and ev["answer"] == "test@example.com" for ev in events)
+    saved = db.messages(chat["id"])[-1]
+    assert "DONE" not in saved["content"]
+    assert [p["type"] for p in saved["parts"]].count("finding") == 1
 
 
 @pytest.mark.asyncio
